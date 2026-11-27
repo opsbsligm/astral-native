@@ -17,9 +17,13 @@
 #include "probe_style.inc.h"
 #include "probe_font.inc.h"
 
-extern "C" const char *cfg_value(const char *) { return "zh-Hans"; }
+extern "C" {
+#include "cfg.h"
+}
+extern "C" const char *cfg_value(const char *) { return ""; }
 extern "C" unsigned cfg_version(void) { return 1; }
-extern "C" const char *plat_ui_language(void) { return "zh-CN"; }
+extern "C" const char *cfg_device_profile(void) { return "deck"; }
+extern "C" const char *plat_ui_language(void) { return "en-US"; }
 extern "C" const char *ov_language(void) { return "zh-Hans"; }
 
 static void check(VkResult r, const char *what) {
@@ -134,6 +138,8 @@ static void collect(void *p,const char *text) { static_cast<ImFontGlyphRangesBui
 int main(int argc,char **argv) {
     try {
         if(argc!=2) throw std::runtime_error("Usage: touch_vulkan_probe /existing/system/CJK-font.ttc");
+        if(std::strcmp(menu_text(UI_MENU_TITLE),ui_text_in("zh-Hans",UI_MENU_TITLE)))
+            throw std::runtime_error("The Deck profile did not select the Simplified Chinese menu");
         if(setenv("MESA_SHADER_CACHE_DISABLE","true",1)) throw std::runtime_error("Could not disable probe disk shader cache");
         ImGui::CreateContext();auto &io=ImGui::GetIO();io.IniFilename=io.LogFilename=nullptr;
         io.DisplaySize=ImVec2(width,height);io.DeltaTime=1.f/60;
