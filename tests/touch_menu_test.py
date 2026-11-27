@@ -180,6 +180,8 @@ int main(){
     def test_production_config_persists_dock_live_choices_and_preserves_other_keys(self):
         cfg = (ROOT/'runtime/cfg.c').read_text().replace('#include "host.h"', '').replace(
             '#include "platform/platform.h"', '')
+        ui_text = (ROOT/'runtime/ui_text.c').read_text().replace('#include "ov.h"', '').replace(
+            '#include "platform/platform.h"', '')
         self.run_source(r'''
 #include <assert.h>
 #include <stdint.h>
@@ -208,8 +210,10 @@ static bool plat_file_write_atomic(const char *p,const void *b,uint64_t n){
  assert(fwrite(b,1,n,f)==n && !fclose(f));return !rename(temp,p);
 }
 static bool plat_exe_path(char *p,size_t n){(void)p;(void)n;return false;}
+static const char *plat_ui_language(void){return "en-US";}
+static const char *ov_language(void){return "en-US";}
 #define plat_last_sep(p) strrchr((p),'/')
-''' + cfg + r'''
+''' + cfg + ui_text + r'''
 static const char *retained_old_value;
 int main(){
  setenv("AC_DEVICE_PROFILE","desktop",1);
@@ -227,7 +231,19 @@ int main(){
  assert(cfg_int("AC_TOUCH_DOCK")==0 && cfg_int("AC_FPS")==30 && !cfg_bool("AC_MOTION"));
  assert(!strcmp(cfg_value("AC_PERF_OVERLAY"),"fps") && cfg_int("AC_RUMBLE_STRENGTH")==77);
  setenv("AC_TOUCH_DOCK","7",1);assert(cfg_from_env("AC_TOUCH_DOCK") && cfg_int("AC_TOUCH_DOCK")==7);
- unsetenv("AC_TOUCH_DOCK");assert(cfg_int("AC_TOUCH_DOCK")==0);return 0;
+ unsetenv("AC_TOUCH_DOCK");assert(cfg_int("AC_TOUCH_DOCK")==0);
+ unsetenv("AC_LOCALE");unsetenv("AC_MENU_LANG");
+ assert(!cfg_get("AC_LOCALE") && !strcmp(resolve_menu_lang(),"en"));
+ setenv("AC_DEVICE_PROFILE","deck",1);profile=-1;
+ assert(!strcmp(cfg_get("AC_LOCALE"),"zh-Hans"));
+ assert(menu_text(UI_MENU_TITLE)==ui_text_in("zh-Hans",UI_MENU_TITLE));
+ cfg_set("AC_MENU_LANG","en");cfg_set("AC_LOCALE","de-DE");
+ assert(cfg_save_to("settings.ini") && cfg_load("settings.ini"));
+ assert(!strcmp(cfg_get("AC_LOCALE"),"de-DE"));
+ assert(menu_text(UI_MENU_TITLE)==ui_text_in("en",UI_MENU_TITLE));
+ cfg_set("AC_MENU_LANG","");
+ assert(menu_text(UI_MENU_TITLE)==ui_text_in("zh-Hans",UI_MENU_TITLE));
+ return 0;
 }
 ''', c=True)
 
