@@ -241,8 +241,10 @@ int main(){
  assert(cfg_save_to("settings.ini") && cfg_load("settings.ini"));
  assert(!strcmp(cfg_get("AC_LOCALE"),"de-DE"));
  assert(menu_text(UI_MENU_TITLE)==ui_text_in("en",UI_MENU_TITLE));
- cfg_set("AC_MENU_LANG","");
- assert(menu_text(UI_MENU_TITLE)==ui_text_in("zh-Hans",UI_MENU_TITLE));
+ FILE *automatic=fopen("automatic.ini","wb");assert(automatic);
+ assert(fputs("[language]\nlocale = de-DE\nmenu_lang =\n",automatic)>=0 && !fclose(automatic));
+ assert(cfg_load("automatic.ini") && !strcmp(cfg_get("AC_LOCALE"),"de-DE"));
+ assert(!strcmp(resolve_menu_lang(),"zh-Hans"));
  return 0;
 }
 ''', c=True)
