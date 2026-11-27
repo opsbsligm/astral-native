@@ -6,5 +6,7 @@
 set -euo pipefail
 ulimit -c 0
 export SteamDeck=1
+export AC_MENU_LANG="${AC_MENU_LANG:-zh-Hans}"
+export AC_LOCALE="${AC_LOCALE:-zh-Hans}"
 export SDL_VIDEO_DRIVER=x11 SDL_VIDEODRIVER=x11
 exec "$HOME/native-recomp/astral-native/current/run.sh"
