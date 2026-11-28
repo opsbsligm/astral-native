@@ -235,7 +235,7 @@ int main(){
  unsetenv("AC_LOCALE");unsetenv("AC_MENU_LANG");
  assert(!cfg_get("AC_LOCALE") && !strcmp(resolve_menu_lang(),"en"));
  setenv("AC_DEVICE_PROFILE","deck",1);profile=-1;
- assert(!strcmp(cfg_get("AC_LOCALE"),"zh-Hans"));
+ assert(!cfg_get("AC_LOCALE"));
  assert(menu_text(UI_MENU_TITLE)==ui_text_in("zh-Hans",UI_MENU_TITLE));
  cfg_set("AC_MENU_LANG","en");cfg_set("AC_LOCALE","de-DE");
  assert(cfg_save_to("settings.ini") && cfg_load("settings.ini"));
@@ -246,6 +246,66 @@ int main(){
  assert(cfg_load("automatic.ini") && !strcmp(cfg_get("AC_LOCALE"),"de-DE"));
  assert(!strcmp(resolve_menu_lang(),"zh-Hans"));
  return 0;
+}
+''', c=True)
+
+    def test_deck_automatic_game_language_requires_the_standard_font(self):
+        text = (ROOT/'runtime/ov_system.c').read_text()
+        language = text[text.index('static const char *switch_language('):
+                        text.index('// LanguageCode GetDesiredLanguage')]
+        font_types = text[text.index('#define SHARED_FONT_TYPES '):
+                          text.index('static struct { PlatMutex lock; const uint8_t *file[SHARED_FONT_TYPES]')]
+        font_probe = text[text.index('static uint32_t be32('):text.index('static const char *font_type_name(')]
+        self.run_source(r'''
+#include <assert.h>
+#include <ctype.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define PLAT_PATH_MAX 256
+static const char *profile = "deck", *system_locale = "zh-TW";
+static const char *cfg_get(const char *name) { return getenv(name); }
+static const char *cfg_device_profile(void) { return profile; }
+static const char *plat_user_locale(void) { return system_locale; }
+static const char *ov_shared_font_dir(char *buf, size_t n) { snprintf(buf, n, "."); return buf; }
+static int plat_fseek64(FILE *f, int64_t off, int whence) { return fseeko(f, off, whence); }
+static int64_t plat_ftell64(FILE *f) { return ftello(f); }
+#define rt_fatal(...) abort()
+''' + language + font_types + font_probe + r'''
+static void write_font(int valid) {
+    const uint8_t header[] = {0x7f, 0x9a, 0x02, 0x18, 0, 0, 0, 4, 0, valid ? 1 : 2, 0, 0};
+    FILE *file = fopen(font_files[0], "wb");
+    assert(file && fwrite(header, 1, sizeof header, file) == sizeof header);
+    assert(!fclose(file));
+}
+int main(void) {
+    unsetenv("AC_LANG");
+    unsetenv("AC_LOCALE");
+    ov_init_language();
+    assert(!strcmp(ov_language(), "en-US"));
+    system_locale = "fr-CA";
+    assert(!strcmp(ov_language(), "fr-CA"));
+
+    write_font(0);
+    ov_init_language();
+    assert(!strcmp(ov_language(), "fr-CA"));
+    setenv("AC_LANG", "zh-TW", 1);
+    assert(!strcmp(ov_language(), "zh-Hant"));
+    unsetenv("AC_LANG");
+
+    write_font(1);
+    ov_init_language();
+    assert(!strcmp(ov_language(), "zh-Hans"));
+    setenv("AC_LOCALE", "de-DE", 1);
+    assert(!strcmp(ov_language(), "de"));
+    unsetenv("AC_LOCALE");
+
+    profile = "desktop";
+    ov_init_language();
+    assert(!strcmp(ov_language(), "fr-CA"));
+    assert(!remove(font_files[0]));
+    return 0;
 }
 ''', c=True)
 

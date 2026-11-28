@@ -208,7 +208,8 @@
 
 [language]
 # Use a locale such as de-DE or a Switch language code (en-US, ja, zh-Hant, ...).
-# The Deck profile defaults to Simplified Chinese. Other profiles use the system locale.
+# The Deck profile defaults to Simplified Chinese when the Standard shared font is usable.
+# Without the font, automatic follows the system locale on Deck, with English for Chinese and Korean.
 # locale = en-US
 # lang = en-US
 # System mode reported to the game: docked or handheld (handheld by default on a Steam Deck).
