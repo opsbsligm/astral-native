@@ -256,23 +256,31 @@ int main(){
         font_types = text[text.index('#define SHARED_FONT_TYPES '):
                           text.index('static struct { PlatMutex lock; const uint8_t *file[SHARED_FONT_TYPES]')]
         font_probe = text[text.index('static uint32_t be32('):text.index('static const char *font_type_name(')]
+        linux = (ROOT/'runtime/platform/linux.c').read_text()
+        open_regular = linux[linux.index('PlatFile *plat_file_open_regular('):
+                             linux.index('PlatFile *plat_file_open_unbuffered(')]
+        file_io = linux[linux.index('static int fd_of('):linux.index('const void *plat_file_map(')]
         self.run_source(r'''
 #include <assert.h>
 #include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #define PLAT_PATH_MAX 256
+typedef struct PlatFile PlatFile;
+typedef struct { uint64_t volume, file_id, size, write_time, create_time; } PlatFileId;
 static const char *profile = "deck", *system_locale = "zh-TW";
 static const char *cfg_get(const char *name) { return getenv(name); }
 static const char *cfg_device_profile(void) { return profile; }
 static const char *plat_user_locale(void) { return system_locale; }
 static const char *ov_shared_font_dir(char *buf, size_t n) { snprintf(buf, n, "."); return buf; }
-static int plat_fseek64(FILE *f, int64_t off, int whence) { return fseeko(f, off, whence); }
-static int64_t plat_ftell64(FILE *f) { return ftello(f); }
 #define rt_fatal(...) abort()
-''' + language + font_types + font_probe + r'''
+''' + open_regular + file_io + language + font_types + font_probe + r'''
 static void write_font(int valid) {
     const uint8_t header[] = {0x7f, 0x9a, 0x02, 0x18, 0, 0, 0, 4, 0, valid ? 1 : 2, 0, 0};
     FILE *file = fopen(font_files[0], "wb");
@@ -284,6 +292,10 @@ int main(void) {
     unsetenv("AC_LOCALE");
     ov_init_language();
     assert(!strcmp(ov_language(), "en-US"));
+    assert(!mkdir(font_files[0], 0700));
+    ov_init_language();
+    assert(!strcmp(ov_language(), "en-US"));
+    assert(!rmdir(font_files[0]));
     system_locale = "fr-CA";
     assert(!strcmp(ov_language(), "fr-CA"));
 

@@ -833,15 +833,15 @@ void ov_init_language(void) {
     // The game requests the Standard font for these languages. Use the same resolver and bounds as its loader.
     char dir[PLAT_PATH_MAX], path[PLAT_PATH_MAX + 64];
     snprintf(path, sizeof path, "%s/%s", ov_shared_font_dir(dir, sizeof dir), font_files[0]);
-    FILE *file = fopen(path, "rb");
     deck_standard_font = 0;
+    PlatFile *file = plat_file_open_regular(path);
     if (!file) return;
     uint8_t header[12];
-    if (fread(header, 1, sizeof header, file) == sizeof header && !plat_fseek64(file, 0, SEEK_END)) {
-        int64_t length = plat_ftell64(file);
-        if (length >= 12 && length <= (64 << 20)) deck_standard_font = ov_bfttf_size(header, (uint64_t)length) != 0;
-    }
-    fclose(file);
+    PlatFileId info;
+    if (plat_file_id(file, &info) && info.size >= sizeof header && info.size <= (64 << 20) &&
+        plat_file_pread(file, header, sizeof header, 0) == (int64_t)sizeof header)
+        deck_standard_font = ov_bfttf_size(header, info.size) != 0;
+    plat_file_close(file);
 }
 
 static const char *font_type_name(int64_t t) { return font_files[t] + 2; }
