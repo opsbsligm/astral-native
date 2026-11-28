@@ -15,6 +15,7 @@ Saves go to <folder>/profile.
 import argparse
 import os
 import shutil
+import struct
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -28,6 +29,28 @@ DLLS = ('SDL3.dll', 'libopus-0.dll', 'libiconv-2.dll') if os.name == 'nt' else (
 # variant lists `astralchain.exe --prepare-shaders` reads (the driver keys its library cache by exe path, so each copy runs it).
 STATE = ('romfs-index.bin', 'pipeline-cache.bin', 'pipeline-keys.bin', 'shader-answers.bin', 'shader-programs.bin',
          'shader-prepared.bin', 'seed-answers.bin', 'seed-programs.bin')
+SHARED_FONTS = ('0-standard.bfttf', '1-chinese-simplified.bfttf', '2-chinese-simplified-extension.bfttf',
+                '3-chinese-traditional.bfttf', '4-korean.bfttf', '5-nintendo-extension.bfttf')
+
+
+def verified_shared_fonts(folder):
+    """Accept the same BFTTF size and signature as the runtime's shared-font loader."""
+    files = []
+    for name in SHARED_FONTS:
+        file = folder / name
+        if file.is_symlink() or not file.is_file():
+            raise SystemExit(f'package_build: missing or invalid shared font: {file}')
+        with file.open('rb') as stream:
+            header = stream.read(12)
+            size = os.fstat(stream.fileno()).st_size
+        if len(header) != 12 or not 12 <= size <= 64 * 2**20:
+            raise SystemExit(f'package_build: invalid shared-font size: {file}')
+        magic, encoded_size, encoded_type = struct.unpack('>III', header)
+        key = magic ^ 0x7f9a0218
+        if (encoded_size ^ key) + 8 != size or (encoded_type ^ key) not in (0x00010000, 0x4f54544f):
+            raise SystemExit(f'package_build: invalid shared-font header: {file}')
+        files.append(file)
+    return files
 
 def copy(src, dst):
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -56,6 +79,7 @@ def main(argv=None):
     ap.add_argument('--exe', type=Path, help='astralchain.exe to package (default: <build>/astralchain.exe); its DLLs are taken from --build')
     ap.add_argument('--xlate', type=Path, default=ROOT / 'build' / 'xlate' / f'ac_xlate{EXE}')
     ap.add_argument('--extracted', type=Path, help='default build/extracted/<version>')
+    ap.add_argument('--shared-fonts', type=Path, help='verified firmware BFTTF directory (default: extracted firmware)')
     ap.add_argument('--out', type=Path, help='default build/<version>-portable')
     ap.add_argument('--with-romfs', action='store_true', help='also copy romfs.bin (about 16 GB)')
     ap.add_argument('--no-shader-cache', action='store_true', help='leave out shader-cache (about 2 GB): translates again')
@@ -68,7 +92,7 @@ def main(argv=None):
         sys.exit('package_build: --out must not be a symbolic link')
     build, out = a.build.resolve(), a.out.resolve()
     exe = (a.exe or build / f'astralchain{EXE}').resolve()
-    fonts = a.extracted.resolve().parent / 'firmware' / 'shared-fonts'
+    fonts = a.shared_fonts.resolve() if a.shared_fonts else a.extracted.resolve().parent / 'firmware' / 'shared-fonts'
     exefs = a.extracted.resolve() / 'exefs'
     romfs = a.extracted.resolve() / 'romfs' / 'romfs.bin'
     need = [exe, a.xlate, exefs, fonts, build / 'romfs-patches'] + [build / d for d in DLLS] + [build / 'romfs-index.bin']
@@ -77,6 +101,7 @@ def main(argv=None):
     missing = [str(p) for p in need if not p.exists()]
     if missing:
         sys.exit('package_build: missing: ' + ', '.join(missing))
+    font_files = verified_shared_fonts(fonts) if a.shared_fonts else None
     if out.exists() or out.is_symlink():
         sys.exit('package_build: --out already exists; choose a new package folder')
     inputs = [build, a.extracted.resolve(), fonts.resolve(), a.xlate.resolve().parent]
@@ -88,13 +113,13 @@ def main(argv=None):
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f'.{out.name}.staging-', dir=out.parent) as staging:
         stage = Path(staging)
-        package_into(a, build, stage, exe, exefs, fonts, romfs)
+        package_into(a, build, stage, exe, exefs, fonts, romfs, font_files)
         stage.rename(out)
     print(f'package_build: {out}: {size_of(out) / 2**30:.2f} GiB'
           + ('' if a.with_romfs else f'; no RomFS: put romfs.bin into romfs{os.sep} or set AC_ROMFS'))
 
 
-def package_into(a, build, out, exe, exefs, fonts, romfs):
+def package_into(a, build, out, exe, exefs, fonts, romfs, font_files=None):
     copy(exe, out / f'astralchain{EXE}')
     for d in DLLS:
         copy(build / d, out / d)
@@ -112,7 +137,12 @@ def package_into(a, build, out, exe, exefs, fonts, romfs):
         if (build / name).is_dir():
             n += copy_tree(build / name, out / name)
     n += copy_tree(exefs, out / 'exefs')
-    n += copy_tree(fonts, out / 'shared-fonts')
+    if font_files is None:
+        n += copy_tree(fonts, out / 'shared-fonts')
+    else:
+        for font in font_files:
+            copy(font, out / 'shared-fonts' / font.name)
+        n += len(font_files)
     if not a.no_shader_cache and (build / 'shader-cache').is_dir():
         n += copy_tree(build / 'shader-cache', out / 'shader-cache')
     (out / 'profile').mkdir(exist_ok=True)
