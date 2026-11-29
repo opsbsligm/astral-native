@@ -1,5 +1,6 @@
 """Seal a package_build.py output into a deploy_package-compatible private package."""
 import argparse, hashlib, json, os, shutil
+import shlex
 import struct
 from pathlib import Path
 
@@ -26,6 +27,13 @@ if [ "${1:-}" = "--verify" ]; then
   test -f "$here/seed-programs.bin"
   test -f "$here/lib/libSDL3.so.0.4.16"
   test -f "$here/lib/libvpx.so.9.0.0"
+  for font in @SHARED_FONTS@; do
+    path="$here/shared-fonts/$font"
+    if [ ! -f "$path" ] || [ ! -r "$path" ] || [ ! -s "$path" ]; then
+      printf '共享字体缺失、为空或不可读 shared-fonts/%s\\n' "$font" >&2
+      exit 1
+    fi
+  done
   export LD_LIBRARY_PATH="$here/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   "$here/astralchain" --selftest
   echo "ASTRAL_VERIFY_OK"
@@ -137,7 +145,8 @@ def main():
         place_regular(path, placed)
         files[rel] = {'size': placed.stat().st_size, 'sha256': digest(placed)}
     # The launcher is generated here, so the sealed tree is self-contained and byte-pinned.
-    (out / 'run.sh').write_text(RUN_SH)
+    launcher = RUN_SH.replace('@SHARED_FONTS@', shlex.join(SHARED_FONTS))
+    (out / 'run.sh').write_text(launcher, encoding='utf-8')
     os.chmod(out / 'run.sh', 0o755)
     files['run.sh'] = {'size': (out / 'run.sh').stat().st_size, 'sha256': digest(out / 'run.sh')}
     provenance = {

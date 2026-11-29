@@ -85,6 +85,26 @@ class PrivatePackage(unittest.TestCase):
         self.assertIn('--verify', launcher, 'the package must self-test before Steam launches it')
         self.assertIn('ASTRAL_VERIFY_OK', launcher)
 
+    def test_installed_launcher_checks_shared_fonts_before_selftest(self):
+        executable = self.portable / 'astralchain'
+        executable.write_text('#!/bin/sh\ntest "$1" = --selftest\n')
+        executable.chmod(0o755)
+        for name in ('romfs-index.bin', 'seed-programs.bin'):
+            (self.portable / name).write_bytes(b'fixture')
+        out, result = self.seal('--lib-dir', str(self.libdir))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        release, _, _ = deploy.install(out, self.base / 'deck', 'r1')
+        command = [str(release / 'run.sh'), '--verify']
+        verified = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn('ASTRAL_VERIFY_OK', verified.stdout)
+
+        (release / 'shared-fonts/1-chinese-simplified.bfttf').unlink()
+        rejected = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn('shared-fonts/1-chinese-simplified.bfttf', rejected.stderr)
+        self.assertNotIn('ASTRAL_VERIFY_OK', rejected.stdout)
+
     def test_seal_refuses_a_portable_folder_without_runtime_libraries(self):
         out, result = self.seal()   # no --lib-dir: nothing can stage libvpx
         self.assertEqual(result.returncode, 1)
