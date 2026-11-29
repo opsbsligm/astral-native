@@ -207,13 +207,15 @@
 # hdr_ui_nits = 203
 
 [language]
-# Language: a Windows locale such as de-DE, or a Switch code (en-US, ja, zh-Hant, ...). Default: the Windows locale.
+# Use a locale such as de-DE or a Switch language code (en-US, ja, zh-Hant, ...).
+# The Deck profile defaults to Simplified Chinese when the Standard shared font is usable.
+# Without the font, automatic follows the system locale on Deck, with English for Chinese and Korean.
 # locale = en-US
 # lang = en-US
 # System mode reported to the game: docked or handheld (handheld by default on a Steam Deck).
 # operation_mode = docked
-# Language of the settings menu and the overlay: en, ru, pt-BR or zh-Hans. Default: the Windows display language, English if
-# it is none of them.
+# The settings menu and overlay support en, ru, pt-BR and zh-Hans. Automatic uses Simplified Chinese in the
+# Deck profile and the system display language otherwise, with English as the fallback.
 # menu_lang = en
 
 [audio]

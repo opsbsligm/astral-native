@@ -837,6 +837,15 @@ PlatFile *plat_file_open(const char *path) {
     return h == INVALID_HANDLE_VALUE ? NULL : (PlatFile *)h;
 }
 
+PlatFile *plat_file_open_regular(const char *path) {
+    PlatFile *file = plat_file_open(path);
+    if (file && GetFileType((HANDLE)file) != FILE_TYPE_DISK) {
+        CloseHandle((HANDLE)file);
+        return NULL;
+    }
+    return file;
+}
+
 PlatFile *plat_file_open_unbuffered(const char *path) {
     wchar_t w[WPATH];
     if (!widen(path, w, WPATH)) return NULL;

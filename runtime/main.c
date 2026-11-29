@@ -25,6 +25,7 @@
 
 #include "cfg.h"
 #include "host.h"
+#include "ov.h"
 #include "platform/platform.h"
 #include "sha256.h"
 
@@ -523,6 +524,7 @@ int main(int argc, char **argv) {
     if (cfg.shot && !cfg.seconds) return usage(argv[0]);
     if (cfg.seconds && mode) return usage(argv[0]);
     log_open(!mode);
+    ov_init_language();
     if (!mode) {
         cfg.boot = cfg.seconds > 0;   // --seconds starts the game like --boot, with its checkpoints
         rt_boot();

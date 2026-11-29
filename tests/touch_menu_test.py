@@ -180,6 +180,8 @@ int main(){
     def test_production_config_persists_dock_live_choices_and_preserves_other_keys(self):
         cfg = (ROOT/'runtime/cfg.c').read_text().replace('#include "host.h"', '').replace(
             '#include "platform/platform.h"', '')
+        ui_text = (ROOT/'runtime/ui_text.c').read_text().replace('#include "ov.h"', '').replace(
+            '#include "platform/platform.h"', '')
         self.run_source(r'''
 #include <assert.h>
 #include <stdint.h>
@@ -208,8 +210,10 @@ static bool plat_file_write_atomic(const char *p,const void *b,uint64_t n){
  assert(fwrite(b,1,n,f)==n && !fclose(f));return !rename(temp,p);
 }
 static bool plat_exe_path(char *p,size_t n){(void)p;(void)n;return false;}
+static const char *plat_ui_language(void){return "en-US";}
+static const char *ov_language(void){return "en-US";}
 #define plat_last_sep(p) strrchr((p),'/')
-''' + cfg + r'''
+''' + cfg + ui_text + r'''
 static const char *retained_old_value;
 int main(){
  setenv("AC_DEVICE_PROFILE","desktop",1);
@@ -227,7 +231,93 @@ int main(){
  assert(cfg_int("AC_TOUCH_DOCK")==0 && cfg_int("AC_FPS")==30 && !cfg_bool("AC_MOTION"));
  assert(!strcmp(cfg_value("AC_PERF_OVERLAY"),"fps") && cfg_int("AC_RUMBLE_STRENGTH")==77);
  setenv("AC_TOUCH_DOCK","7",1);assert(cfg_from_env("AC_TOUCH_DOCK") && cfg_int("AC_TOUCH_DOCK")==7);
- unsetenv("AC_TOUCH_DOCK");assert(cfg_int("AC_TOUCH_DOCK")==0);return 0;
+ unsetenv("AC_TOUCH_DOCK");assert(cfg_int("AC_TOUCH_DOCK")==0);
+ unsetenv("AC_LOCALE");unsetenv("AC_MENU_LANG");
+ assert(!cfg_get("AC_LOCALE") && !strcmp(resolve_menu_lang(),"en"));
+ setenv("AC_DEVICE_PROFILE","deck",1);profile=-1;
+ assert(!cfg_get("AC_LOCALE"));
+ assert(menu_text(UI_MENU_TITLE)==ui_text_in("zh-Hans",UI_MENU_TITLE));
+ cfg_set("AC_MENU_LANG","en");cfg_set("AC_LOCALE","de-DE");
+ assert(cfg_save_to("settings.ini") && cfg_load("settings.ini"));
+ assert(!strcmp(cfg_get("AC_LOCALE"),"de-DE"));
+ assert(menu_text(UI_MENU_TITLE)==ui_text_in("en",UI_MENU_TITLE));
+ FILE *automatic=fopen("automatic.ini","wb");assert(automatic);
+ assert(fputs("[language]\nlocale = de-DE\nmenu_lang =\n",automatic)>=0 && !fclose(automatic));
+ assert(cfg_load("automatic.ini") && !strcmp(cfg_get("AC_LOCALE"),"de-DE"));
+ assert(!strcmp(resolve_menu_lang(),"zh-Hans"));
+ return 0;
+}
+''', c=True)
+
+    def test_deck_automatic_game_language_requires_the_standard_font(self):
+        text = (ROOT/'runtime/ov_system.c').read_text()
+        language = text[text.index('static const char *switch_language('):
+                        text.index('// LanguageCode GetDesiredLanguage')]
+        font_types = text[text.index('#define SHARED_FONT_TYPES '):
+                          text.index('static struct { PlatMutex lock; const uint8_t *file[SHARED_FONT_TYPES]')]
+        font_probe = text[text.index('static uint32_t be32('):text.index('static const char *font_type_name(')]
+        linux = (ROOT/'runtime/platform/linux.c').read_text()
+        open_regular = linux[linux.index('PlatFile *plat_file_open_regular('):
+                             linux.index('PlatFile *plat_file_open_unbuffered(')]
+        file_io = linux[linux.index('static int fd_of('):linux.index('const void *plat_file_map(')]
+        self.run_source(r'''
+#include <assert.h>
+#include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#define PLAT_PATH_MAX 256
+typedef struct PlatFile PlatFile;
+typedef struct { uint64_t volume, file_id, size, write_time, create_time; } PlatFileId;
+static const char *profile = "deck", *system_locale = "zh-TW";
+static const char *cfg_get(const char *name) { return getenv(name); }
+static const char *cfg_device_profile(void) { return profile; }
+static const char *plat_user_locale(void) { return system_locale; }
+static const char *ov_shared_font_dir(char *buf, size_t n) { snprintf(buf, n, "."); return buf; }
+#define rt_fatal(...) abort()
+''' + open_regular + file_io + language + font_types + font_probe + r'''
+static void write_font(int valid) {
+    const uint8_t header[] = {0x7f, 0x9a, 0x02, 0x18, 0, 0, 0, 4, 0, valid ? 1 : 2, 0, 0};
+    FILE *file = fopen(font_files[0], "wb");
+    assert(file && fwrite(header, 1, sizeof header, file) == sizeof header);
+    assert(!fclose(file));
+}
+int main(void) {
+    unsetenv("AC_LANG");
+    unsetenv("AC_LOCALE");
+    ov_init_language();
+    assert(!strcmp(ov_language(), "en-US"));
+    assert(!mkdir(font_files[0], 0700));
+    ov_init_language();
+    assert(!strcmp(ov_language(), "en-US"));
+    assert(!rmdir(font_files[0]));
+    system_locale = "fr-CA";
+    assert(!strcmp(ov_language(), "fr-CA"));
+
+    write_font(0);
+    ov_init_language();
+    assert(!strcmp(ov_language(), "fr-CA"));
+    setenv("AC_LANG", "zh-TW", 1);
+    assert(!strcmp(ov_language(), "zh-Hant"));
+    unsetenv("AC_LANG");
+
+    write_font(1);
+    ov_init_language();
+    assert(!strcmp(ov_language(), "zh-Hans"));
+    setenv("AC_LOCALE", "de-DE", 1);
+    assert(!strcmp(ov_language(), "de"));
+    unsetenv("AC_LOCALE");
+
+    profile = "desktop";
+    ov_init_language();
+    assert(!strcmp(ov_language(), "fr-CA"));
+    assert(!remove(font_files[0]));
+    return 0;
 }
 ''', c=True)
 

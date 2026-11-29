@@ -298,6 +298,7 @@ int plat_file_list(const char *dir, const char *ext, int (*cb)(const char *name,
 // Open files for positional reads: any thread, in parallel on one handle, no file pointer.
 typedef struct PlatFile PlatFile;
 PlatFile *plat_file_open(const char *path);               // read-only; NULL when missing or unreadable
+PlatFile *plat_file_open_regular(const char *path);       // rejects non-regular files without waiting on a pipe
 // The same without the OS's file cache (reads go to the disk into the buffer): offsets, sizes and buffers aligned to
 // the sector size.
 PlatFile *plat_file_open_unbuffered(const char *path);

@@ -1,5 +1,7 @@
 """Seal a package_build.py output into a deploy_package-compatible private package."""
 import argparse, hashlib, json, os, shutil
+import shlex
+import struct
 from pathlib import Path
 
 MANIFEST = 'bundle.json'
@@ -25,6 +27,13 @@ if [ "${1:-}" = "--verify" ]; then
   test -f "$here/seed-programs.bin"
   test -f "$here/lib/libSDL3.so.0.4.16"
   test -f "$here/lib/libvpx.so.9.0.0"
+  for font in @SHARED_FONTS@; do
+    path="$here/shared-fonts/$font"
+    if [ ! -f "$path" ] || [ ! -r "$path" ] || [ ! -s "$path" ]; then
+      printf '共享字体缺失、为空或不可读 shared-fonts/%s\\n' "$font" >&2
+      exit 1
+    fi
+  done
   export LD_LIBRARY_PATH="$here/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   "$here/astralchain" --selftest
   echo "ASTRAL_VERIFY_OK"
@@ -39,6 +48,15 @@ exec "$here/astralchain" "$@"
 # loader asks for. Sealing stages any of these that the build folder lacks from --lib-dir and
 # then fails if one is still missing, rather than handing back a release that dies at launch.
 REQUIRED = ('libSDL3.so.0', 'libSDL3.so.0.4.16', 'libvpx.so.9', 'libvpx.so.9.0.0')
+# Keep these names aligned with runtime/ov_system.c and the firmware font extractor.
+SHARED_FONTS = (
+    '0-standard.bfttf',
+    '1-chinese-simplified.bfttf',
+    '2-chinese-simplified-extension.bfttf',
+    '3-chinese-traditional.bfttf',
+    '4-korean.bfttf',
+    '5-nintendo-extension.bfttf',
+)
 # Written at run time beside the exe unless the launcher redirects it; never ships inside a
 # release, because the folder would grow while the game runs.
 EXCLUDE = {'run.sh'}
@@ -47,6 +65,26 @@ EXCLUDE = {'run.sh'}
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def check_shared_fonts(directory):
+    if directory.is_symlink() or not directory.is_dir():
+        raise ValueError('missing regular shared-fonts directory in the portable package')
+    for name in SHARED_FONTS:
+        path = directory / name
+        if not path.is_file():
+            raise ValueError(f'missing shared font: {name}')
+        with path.open('rb') as stream:
+            size = os.fstat(stream.fileno()).st_size
+            header = stream.read(12)
+        if 12 <= size <= 64 * 1024 * 1024 and len(header) == 12:
+            magic, encoded_size, encoded_format = struct.unpack('>III', header)
+            key = magic ^ 0x7f9a0218
+            decoded_size = encoded_size ^ key
+            font_format = encoded_format ^ key
+            if decoded_size == size - 8 and font_format in (0x00010000, 0x4f54544f):
+                continue
+        raise ValueError(f'invalid BFTTF shared font: {name}')
 
 
 def place_regular(source, destination):
@@ -75,6 +113,10 @@ def main():
     a = ap.parse_args()
     src, out = a.portable.resolve(), a.out.resolve()
     assert src.is_dir() and not out.exists(), (src, out)
+    try:
+        check_shared_fonts(src / 'shared-fonts')
+    except (OSError, ValueError) as error:
+        raise SystemExit(f'{error}. Build the portable package with shared fonts from your firmware.') from error
     lib = src / 'lib'
     lib.mkdir(exist_ok=True)
     absent = []
@@ -103,7 +145,8 @@ def main():
         place_regular(path, placed)
         files[rel] = {'size': placed.stat().st_size, 'sha256': digest(placed)}
     # The launcher is generated here, so the sealed tree is self-contained and byte-pinned.
-    (out / 'run.sh').write_text(RUN_SH)
+    launcher = RUN_SH.replace('@SHARED_FONTS@', shlex.join(SHARED_FONTS))
+    (out / 'run.sh').write_text(launcher, encoding='utf-8')
     os.chmod(out / 'run.sh', 0o755)
     files['run.sh'] = {'size': (out / 'run.sh').stat().st_size, 'sha256': digest(out / 'run.sh')}
     provenance = {

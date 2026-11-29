@@ -38,6 +38,8 @@ def main():
     p.add_argument('--jobs', type=int, choices=(1, 2, 3, 4), default=2)
     p.add_argument('--cpu', choices=('v2', 'v3'), default='v3',
                    help='Target CPU level for a rebuilt binary (v3 needs AVX2)')
+    p.add_argument('--shared-fonts', type=Path,
+                   help='Reuse an existing verified firmware BFTTF directory for a raw rebuild')
     a = p.parse_args()
     if '..' in a.work.parts:
         p.error('Parent traversal in work output refused')
@@ -105,6 +107,11 @@ def main():
     dump = work / 'restored/dump'
     if not (dump / 'base.nsp').is_file():
         raise SystemExit('Restored bundle has neither run.sh nor dump/base.nsp; reseal one of the two shapes')
+    fonts = a.shared_fonts or work / 'restored/fonts'
+    if not fonts.is_dir():
+        p.error('Raw rebuild needs the firmware shared fonts. Provide --shared-fonts or seal a fonts component.')
+    from package_build import verified_shared_fonts
+    verified_shared_fonts(fonts)
     if shutil.disk_usage(work).free < MIN_FREE_BUILD:
         raise SystemExit('Rebuilding from raw inputs needs at least %d GiB free on the work volume'
                          % (MIN_FREE_BUILD // 1024 ** 3))
@@ -134,7 +141,8 @@ def main():
     run(ROOT / 'tools/prepare_shaders.py', work / 'build/v101', '--version', 'v101',
         '--answers', work / 'generated/shader-answers.bin', '--no-run')
     run(ROOT / 'tools/package_build.py', '--version', 'v101', '--build', work / 'build/v101',
-        '--extracted', work / 'build/extracted/v101', '--out', work / 'package', '--with-romfs')
+        '--extracted', work / 'build/extracted/v101', '--shared-fonts', fonts,
+        '--out', work / 'package', '--with-romfs')
     print(str(work / 'package'))
     print('Next: tools/seal_private_package.py --portable %s --out <release> --commit <sha> '
           '--image <toolchain image id>, then tools/deploy_package.py' % (work / 'package'))

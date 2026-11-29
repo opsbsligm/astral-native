@@ -8,6 +8,7 @@ import importlib.util
 import json
 import shutil
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,11 @@ class PrivatePackage(unittest.TestCase):
         (self.portable / 'romfs').mkdir(parents=True)
         (self.portable / 'astralchain').write_bytes(b'\x7fELF game')
         (self.portable / 'romfs/romfs.bin').write_bytes(b'world data')
+        (self.portable / 'shared-fonts').mkdir()
+        # Structurally valid synthetic BFTTF header and sfnt magic, with no firmware data.
+        font = struct.pack('>III', 0x7f9a0218, 4, 0x00010000)
+        for name in seal.SHARED_FONTS:
+            (self.portable / 'shared-fonts' / name).write_bytes(font)
         self.libdir = self.base / 'libs'
         self.libdir.mkdir()
         for name, payload in LIBS.items():
@@ -62,7 +68,8 @@ class PrivatePackage(unittest.TestCase):
         self.assertEqual(set(manifest['files']),
                          {'astralchain', 'romfs/romfs.bin', 'run.sh', 'provenance.json',
                           'lib/libSDL3.so.0.4.16', 'lib/libSDL3.so.0',
-                          'lib/libvpx.so.9.0.0', 'lib/libvpx.so.9'})
+                          'lib/libvpx.so.9.0.0', 'lib/libvpx.so.9'}
+                         | {f'shared-fonts/{name}' for name in seal.SHARED_FONTS})
         for path in out.rglob('*'):
             self.assertFalse(path.is_symlink(), 'a release symlink would escape on swap: ' + str(path))
         self.assertEqual(manifest['files']['lib/libSDL3.so.0']['sha256'],
@@ -78,11 +85,47 @@ class PrivatePackage(unittest.TestCase):
         self.assertIn('--verify', launcher, 'the package must self-test before Steam launches it')
         self.assertIn('ASTRAL_VERIFY_OK', launcher)
 
+    def test_installed_launcher_checks_shared_fonts_before_selftest(self):
+        executable = self.portable / 'astralchain'
+        executable.write_text('#!/bin/sh\ntest "$1" = --selftest\n')
+        executable.chmod(0o755)
+        for name in ('romfs-index.bin', 'seed-programs.bin'):
+            (self.portable / name).write_bytes(b'fixture')
+        out, result = self.seal('--lib-dir', str(self.libdir))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        release, _, _ = deploy.install(out, self.base / 'deck', 'r1')
+        command = [str(release / 'run.sh'), '--verify']
+        verified = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn('ASTRAL_VERIFY_OK', verified.stdout)
+
+        (release / 'shared-fonts/1-chinese-simplified.bfttf').unlink()
+        rejected = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn('shared-fonts/1-chinese-simplified.bfttf', rejected.stderr)
+        self.assertNotIn('ASTRAL_VERIFY_OK', rejected.stdout)
+
     def test_seal_refuses_a_portable_folder_without_runtime_libraries(self):
         out, result = self.seal()   # no --lib-dir: nothing can stage libvpx
         self.assertEqual(result.returncode, 1)
         self.assertIn('libvpx.so.9', result.stderr)
         self.assertFalse((out / 'bundle.json').exists(), 'a partial package must not be published')
+
+    def test_seal_refuses_missing_or_corrupt_shared_fonts_before_staging(self):
+        font = self.portable / 'shared-fonts/0-standard.bfttf'
+        font.unlink()
+        out, result = self.seal('--lib-dir', str(self.libdir))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('missing shared font: 0-standard.bfttf', result.stderr)
+        self.assertFalse(out.exists())
+        self.assertFalse((self.portable / 'lib').exists())
+
+        font.write_bytes(struct.pack('>III', 0x7f9a0218, 4, 0))
+        out, result = self.seal('--lib-dir', str(self.libdir))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('invalid BFTTF shared font: 0-standard.bfttf', result.stderr)
+        self.assertFalse(out.exists())
+        self.assertFalse((self.portable / 'lib').exists())
 
 
 class DeploySealedRelease(unittest.TestCase):
