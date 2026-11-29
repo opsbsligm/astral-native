@@ -6,6 +6,7 @@
 
 #include "imgui.h"
 #include "ui/binds_page.h"
+#include "ui/deck_controls.h"
 #include "ui/option_rows.h"
 
 extern "C" {
@@ -232,6 +233,7 @@ void binds_rows(float scale) {
     input_map_snapshot(&m);
     int layout = shown_layout();
     opt_group(UI_BINDS_GROUP_BUTTONS);
+    if (!strcmp(cfg_device_profile(), "deck")) draw_deck_controls(scale);
     opt_text(UI_BINDS_HELP);
     opt_bind_header(UI_BINDS_COL_KEY1, UI_BINDS_COL_KEY2, UI_BINDS_COL_PAD);
     for (int a : kButtons) row_action(a, m, layout);
