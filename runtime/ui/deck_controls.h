@@ -19,7 +19,7 @@ inline void draw_deck_controls(float scale) {
     ImDrawList *draw = ImGui::GetWindowDrawList();
     const ImU32 body = IM_COL32(44, 54, 67, 255);
     const ImU32 surface = IM_COL32(21, 29, 38, 255);
-    const ImU32 outline = IM_COL32(111, 131, 151, 255);
+    const ImU32 outline = IM_COL32(138, 156, 173, 255);
     const ImU32 text = ImGui::GetColorU32(ImGuiCol_Text);
     const ImU32 confirm = IM_COL32(116, 219, 194, 255);
     const ImU32 cancel = IM_COL32(255, 180, 119, 255);
@@ -44,19 +44,19 @@ inline void draw_deck_controls(float scale) {
     auto button = [&](float x, float y, const char *name, ImU32 color) {
         draw->AddCircleFilled(point(x, y), 9 * unit, surface);
         draw->AddCircle(point(x, y), 9 * unit, color, 0, 1.5f * unit);
-        label(x, y, 13, color, name);
+        label(x, y, 15, color, name);
     };
 
     rect(15, 6, 84, 37, 13, surface);
     rect(441, 6, 84, 37, 13, surface);
     border(15, 6, 84, 37, 13, outline);
     border(441, 6, 84, 37, 13, outline);
-    label(56, 16, 12, text, "L2");
-    label(484, 16, 12, text, "R2");
+    label(56, 16, 15, text, "L2");
+    label(484, 16, 15, text, "R2");
     rect(4, 27, 532, 186, 36, body);
     border(4, 27, 532, 186, 36, outline);
-    label(45, 39, 12, text, "L1");
-    label(495, 39, 12, text, "R1");
+    label(45, 39, 15, text, "L1");
+    label(495, 39, 15, text, "R1");
 
     rect(133, 38, 274, 159, 12, surface);
     border(133, 38, 274, 159, 12, outline);
