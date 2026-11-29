@@ -884,8 +884,9 @@ static void probe_menu_text(void) {
     CHECK(menu_text(UI_MENU_TITLE) == ui_text_in("zh-Hans", UI_MENU_TITLE), "menu_text ignores MENU_LANG=zh-Hans");
     cfg_set("AC_MENU_LANG", "");
     const char *sys_lang = ui_text_lang(plat_ui_language());
-    const char *auto_lang = ui_text_defined(sys_lang, UI_MENU_TITLE) ? sys_lang : "en";
-    CHECK(menu_text(UI_MENU_CONTINUE) == ui_text_in(auto_lang, UI_MENU_CONTINUE), "menu_text auto ignores the system language");
+    const char *auto_lang = !strcmp(cfg_device_profile(), "deck") ? "zh-Hans" :
+                            ui_text_defined(sys_lang, UI_MENU_TITLE) ? sys_lang : "en";
+    CHECK(menu_text(UI_MENU_CONTINUE) == ui_text_in(auto_lang, UI_MENU_CONTINUE), "menu_text ignores the automatic language");
 }
 
 static void probe_main(Cpu *c) {

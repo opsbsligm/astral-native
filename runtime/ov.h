@@ -10,6 +10,7 @@
 
 // ---- ov_system.c
 int ov_handheld(void);                     // AC_OPERATION_MODE=handheld (default docked); fatal on another value
+void ov_init_language(void);               // after the executable and RomFS paths are resolved, before guest threads
 const char *ov_language(void);             // the game's language, a Switch language code ("en-US", "zh-Hans", ...)
 
 // ---- ov_settings.c

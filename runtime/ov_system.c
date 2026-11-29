@@ -88,9 +88,9 @@ static const char *switch_language(const char *tag) {
     return "en-US";
 }
 
-// The game's language as a Switch language code (AC_LANG, else AC_LOCALE, else the Windows user locale). Astral Chain
-// accepts "zh-Hans" and "zh-Hant" for Chinese and falls back to Japanese for "zh-CN" and "zh-TW", so those two
-// spellings, which older astralchain.ini files and menus wrote, are mapped to them.
+static int deck_standard_font;
+
+// Astral Chain accepts "zh-Hans" and "zh-Hant" for Chinese. Map the spellings written by older settings.
 const char *ov_language(void) {
     static const char *const codes[] = {"ja", "en-US", "fr", "de", "it", "es", "ko", "nl", "pt", "ru",
                                         "en-GB", "fr-CA", "es-419", "zh-Hans", "zh-Hant", "pt-BR"};
@@ -103,12 +103,14 @@ const char *ov_language(void) {
         rt_fatal("AC_LANG '%s' is not a Switch language code", code);
     }
     const char *tag = cfg_get("AC_LOCALE");
-    char sys[85] = "en-US";
-    if (!tag || !*tag) {
-        if (*plat_user_locale()) snprintf(sys, sizeof sys, "%s", plat_user_locale());
-        tag = sys;
+    if (tag && *tag) return switch_language(tag);
+    int deck = !strcmp(cfg_device_profile(), "deck");
+    if (deck && deck_standard_font) return "zh-Hans";
+    const char *system = switch_language(plat_user_locale());
+    if (deck && (!strcmp(system, "zh-Hans") || !strcmp(system, "zh-Hant") || !strcmp(system, "ko"))) {
+        return "en-US";
     }
-    return switch_language(tag);
+    return system;
 }
 
 // LanguageCode GetDesiredLanguage(): char[8] in x0
@@ -824,6 +826,22 @@ uint64_t ov_bfttf_size(const uint8_t *p, uint64_t len) {
     if (len < 12) return 0;
     uint32_t key = be32(p) ^ BFTTF_MAGIC, size = be32(p + 4) ^ key, first = be32(p + 8) ^ key;
     return (uint64_t)size + 8 == len && (first == 0x00010000u || first == 0x4f54544fu) ? size : 0;
+}
+
+void ov_init_language(void) {
+    if (strcmp(cfg_device_profile(), "deck")) return;
+    // The game requests the Standard font for these languages. Use the same resolver and bounds as its loader.
+    char dir[PLAT_PATH_MAX], path[PLAT_PATH_MAX + 64];
+    snprintf(path, sizeof path, "%s/%s", ov_shared_font_dir(dir, sizeof dir), font_files[0]);
+    deck_standard_font = 0;
+    PlatFile *file = plat_file_open_regular(path);
+    if (!file) return;
+    uint8_t header[12];
+    PlatFileId info;
+    if (plat_file_id(file, &info) && info.size >= sizeof header && info.size <= (64 << 20) &&
+        plat_file_pread(file, header, sizeof header, 0) == (int64_t)sizeof header)
+        deck_standard_font = ov_bfttf_size(header, info.size) != 0;
+    plat_file_close(file);
 }
 
 static const char *font_type_name(int64_t t) { return font_files[t] + 2; }

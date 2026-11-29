@@ -2,6 +2,7 @@
 import contextlib
 import io
 from pathlib import Path
+import struct
 import sys
 import tempfile
 import unittest
@@ -75,6 +76,28 @@ class PackageBuild(unittest.TestCase):
             with self.subTest(output=output), self.assertRaises(SystemExit):
                 self.run_package('--out', str(output))
             self.assertFalse(output.exists())
+
+    def test_explicit_shared_fonts_package_only_checked_bfttf_files(self):
+        fonts = self.root / 'owned-firmware'
+        fonts.mkdir()
+        valid = struct.pack('>III', 0x7f9a0218, 4, 0x00010000)
+        for name in package.SHARED_FONTS:
+            (fonts / name).write_bytes(valid)
+        (fonts / 'unrelated.bin').write_bytes(b'not part of the portable font set')
+        standard = fonts / package.SHARED_FONTS[0]
+        standard.write_bytes(valid[:-1])
+        with self.assertRaisesRegex(SystemExit, 'invalid shared-font size'):
+            self.run_package('--shared-fonts', str(fonts))
+        self.assertFalse(self.output.exists())
+        standard.write_bytes(struct.pack('>III', 0x7f9a0218, 4, 0))
+        with self.assertRaisesRegex(SystemExit, 'invalid shared-font header'):
+            self.run_package('--shared-fonts', str(fonts))
+        self.assertFalse(self.output.exists())
+        standard.write_bytes(valid)
+        self.run_package('--shared-fonts', str(fonts))
+        staged = self.output / 'shared-fonts'
+        self.assertEqual({p.name for p in staged.iterdir()}, set(package.SHARED_FONTS))
+        self.assertTrue(all(p.read_bytes() == valid for p in staged.iterdir()))
 
 
 if __name__ == '__main__':

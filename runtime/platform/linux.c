@@ -1015,6 +1015,17 @@ PlatFile *plat_file_open(const char *path) {
     return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
 }
 
+PlatFile *plat_file_open_regular(const char *path) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+    if (fd < 0) return NULL;
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) {
+        close(fd);
+        return NULL;
+    }
+    return (PlatFile *)(intptr_t)(fd + 1);
+}
+
 PlatFile *plat_file_open_unbuffered(const char *path) {
     int fd = open(path, O_RDONLY | O_CLOEXEC | O_DIRECT);
     return fd < 0 ? NULL : (PlatFile *)(intptr_t)(fd + 1);
