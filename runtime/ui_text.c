@@ -421,6 +421,13 @@ static const char *const text_ru[UI_TEXT_COUNT] = {
     [UI_MENU_AFTER_RESTART] = "после перезапуска", [UI_MENU_SET_BY_ENV] = "задано переменной окружения",
     [UI_MENU_SAVE_FAILED] = "не удалось сохранить настройки",
     [UI_MENU_VERSION] = "Astral Chain Recomp %s, игра %s",
+    [UI_MENU_TOUCH_QUICK] = "Быстрые настройки", [UI_MENU_TOUCH_SETTINGS] = "Все настройки",
+    [UI_MENU_TOUCH_HIDE] = "Свернуть", [UI_MENU_TOUCH_BACK] = "К быстрым настройкам",
+    [UI_MENU_TOUCH_HINT] = "Коснитесь, чтобы открыть. Перетащите значок или ручку к краю экрана.",
+    [UI_MENU_TOUCH_UI] = "Сенсорная панель управления",
+    [UI_MENU_TOUCH_UI_DESC] = "В автоматическом режиме на Steam Deck появляется значок. Касание открывает быстрые "
+                              "настройки, откуда можно перейти ко всем настройкам. В этом режиме клавишами и "
+                              "комбинациями кнопок открыть меню нельзя.",
 
     [UI_MENU_FULLSCREEN] = "Полный экран", [UI_MENU_FULLSCREEN_DESC] = "Игра на весь экран; F11 переключает режим.",
     [UI_MENU_WINDOW_SIZE] = "Размер окна", [UI_MENU_WINDOW_SIZE_DESC] = "Размер окна игры вне полноэкранного режима.",
@@ -830,6 +837,13 @@ static const char *const text_pt_br[UI_TEXT_COUNT] = {
     [UI_MENU_AFTER_RESTART] = "após reiniciar", [UI_MENU_SET_BY_ENV] = "definido por variável de ambiente",
     [UI_MENU_SAVE_FAILED] = "não foi possível salvar as configurações",
     [UI_MENU_VERSION] = "Astral Chain Recomp %s, jogo %s",
+    [UI_MENU_TOUCH_QUICK] = "Painel rápido", [UI_MENU_TOUCH_SETTINGS] = "Todas as configurações",
+    [UI_MENU_TOUCH_HIDE] = "Recolher", [UI_MENU_TOUCH_BACK] = "Voltar ao painel rápido",
+    [UI_MENU_TOUCH_HINT] = "Toque para abrir. Arraste o ícone ou a alça para fixá-lo em uma borda da tela.",
+    [UI_MENU_TOUCH_UI] = "Painel de controle por toque",
+    [UI_MENU_TOUCH_UI_DESC] = "No modo automático, o ícone aparece no Steam Deck. Toque para abrir o painel rápido e "
+                              "acesse todas as configurações a partir dele. Neste modo, atalhos de teclado e "
+                              "combinações de botões não abrem o menu.",
 
     [UI_MENU_FULLSCREEN] = "Tela cheia", [UI_MENU_FULLSCREEN_DESC] = "O jogo ocupa a tela inteira; F11 alterna.",
     [UI_MENU_WINDOW_SIZE] = "Tamanho da janela",
