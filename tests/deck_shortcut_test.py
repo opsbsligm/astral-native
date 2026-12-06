@@ -45,6 +45,29 @@ def _load():
     return mod
 
 
+class DeckLauncher(unittest.TestCase):
+    def test_chinese_defaults_and_explicit_language_overrides(self):
+        launcher = SCRIPT.with_name('astral-steam.sh')
+        shell = """
+        exec() {
+            test "$1" = "$HOME/native-recomp/astral-native/current/run.sh" || return 2
+            bash -c 'printf "%s\\n" "$AC_LOCALE" "$AC_MENU_LANG" "${AC_LANG-}"'
+        }
+        source "$1"
+        """
+        defaults = {name: value for name, value in os.environ.items()
+                    if name not in ('AC_LOCALE', 'AC_MENU_LANG', 'AC_LANG')}
+        for extra, expected in (
+            ({}, ['zh-CN', 'zh-Hans', '']),
+            ({'AC_LOCALE': 'ja-JP', 'AC_MENU_LANG': 'en', 'AC_LANG': 'ja'}, ['ja-JP', 'en', 'ja']),
+        ):
+            with self.subTest(extra=extra):
+                result = subprocess.run(['bash', '-c', shell, 'test-launcher', str(launcher)],
+                                        env={**defaults, **extra}, capture_output=True, text=True,
+                                        check=True, timeout=10)
+                self.assertEqual(result.stdout.splitlines(), expected)
+
+
 class DeckShortcut(unittest.TestCase):
     def setUp(self):
         self.m = _load()
