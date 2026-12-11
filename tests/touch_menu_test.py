@@ -22,7 +22,7 @@ class TouchMenu(unittest.TestCase):
             out = cls.folder / (name + '.o')
             subprocess.run(['g++', '-std=c++17', '-O0', '-g0', '-fsanitize=address,undefined',
                             '-I'+str(IMGUI), '-c', str(IMGUI/(name+'.cpp')), '-o', str(out)],
-                           check=True, timeout=100)
+                           check=True, timeout=300)   # 2018 Intel runner under colima: imgui.cpp cold compile has exceeded 100s
             cls.objects.append(str(out))
 
     def run_source(self, text, *, c=False, sdl=False, imgui=False):
@@ -40,7 +40,7 @@ class TouchMenu(unittest.TestCase):
         if sdl:
             command += ['-L'+str(deps/'lib'), '-Wl,-rpath,'+str(deps/'lib'), '-lSDL3']
         command += ['-pthread', '-lm', '-o', str(binary)]
-        subprocess.run(command, check=True, timeout=70)
+        subprocess.run(command, check=True, timeout=150)
         subprocess.run([str(binary)], cwd=self.folder, check=True, timeout=20)
 
     def test_production_queue_owns_one_pointer_cancels_and_retains_world_release(self):
