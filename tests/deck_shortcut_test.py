@@ -46,20 +46,21 @@ def _load():
 
 
 class DeckLauncher(unittest.TestCase):
-    def test_chinese_defaults_and_explicit_language_overrides(self):
+    def test_deck_profile_leaves_language_selection_to_the_runtime(self):
         launcher = SCRIPT.with_name('astral-steam.sh')
         shell = """
         exec() {
             test "$1" = "$HOME/native-recomp/astral-native/current/run.sh" || return 2
-            bash -c 'printf "%s\\n" "$AC_LOCALE" "$AC_MENU_LANG" "${AC_LANG-}"'
+            bash -c 'printf "%s\\n" "$SteamDeck" "${AC_LOCALE-unset}" "${AC_MENU_LANG-unset}" "${AC_LANG-unset}"'
         }
         source "$1"
         """
         defaults = {name: value for name, value in os.environ.items()
-                    if name not in ('AC_LOCALE', 'AC_MENU_LANG', 'AC_LANG')}
+                    if name not in ('SteamDeck', 'AC_LOCALE', 'AC_MENU_LANG', 'AC_LANG')}
         for extra, expected in (
-            ({}, ['zh-CN', 'zh-Hans', '']),
-            ({'AC_LOCALE': 'ja-JP', 'AC_MENU_LANG': 'en', 'AC_LANG': 'ja'}, ['ja-JP', 'en', 'ja']),
+            ({}, ['1', 'unset', 'unset', 'unset']),
+            ({'AC_MENU_LANG': 'en'}, ['1', 'unset', 'en', 'unset']),
+            ({'AC_LOCALE': 'ja-JP', 'AC_MENU_LANG': 'en', 'AC_LANG': 'ja'}, ['1', 'ja-JP', 'en', 'ja']),
         ):
             with self.subTest(extra=extra):
                 result = subprocess.run(['bash', '-c', shell, 'test-launcher', str(launcher)],

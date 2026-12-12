@@ -6,8 +6,7 @@
 set -euo pipefail
 ulimit -c 0
 export SteamDeck=1
-# Keep the game and touch panel in Simplified Chinese. AC_LANG still takes precedence for the game.
-export AC_LOCALE="${AC_LOCALE:-zh-CN}"
-export AC_MENU_LANG="${AC_MENU_LANG:-zh-Hans}"
+# The Deck profile defaults to Simplified Chinese and checks the game font.
+# Exporting language defaults here would override the player's saved settings.
 export SDL_VIDEO_DRIVER=x11 SDL_VIDEODRIVER=x11
 exec "$HOME/native-recomp/astral-native/current/run.sh"
