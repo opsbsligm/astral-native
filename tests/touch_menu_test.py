@@ -22,7 +22,7 @@ class TouchMenu(unittest.TestCase):
             out = cls.folder / (name + '.o')
             subprocess.run(['g++', '-std=c++17', '-O0', '-g0', '-fsanitize=address,undefined',
                             '-I'+str(IMGUI), '-c', str(IMGUI/(name+'.cpp')), '-o', str(out)],
-                           check=True, timeout=100)
+                           check=True, timeout=300)   # 2018 Intel runner under colima: imgui.cpp cold compile has exceeded 100s
             cls.objects.append(str(out))
 
     def run_source(self, text, *, c=False, sdl=False, imgui=False):
@@ -40,7 +40,7 @@ class TouchMenu(unittest.TestCase):
         if sdl:
             command += ['-L'+str(deps/'lib'), '-Wl,-rpath,'+str(deps/'lib'), '-lSDL3']
         command += ['-pthread', '-lm', '-o', str(binary)]
-        subprocess.run(command, check=True, timeout=70)
+        subprocess.run(command, check=True, timeout=150)
         subprocess.run([str(binary)], cwd=self.folder, check=True, timeout=20)
 
     def test_production_queue_owns_one_pointer_cancels_and_retains_world_release(self):
@@ -241,6 +241,14 @@ int main(){
  assert(cfg_save_to("settings.ini") && cfg_load("settings.ini"));
  assert(!strcmp(cfg_get("AC_LOCALE"),"de-DE"));
  assert(menu_text(UI_MENU_TITLE)==ui_text_in("en",UI_MENU_TITLE));
+ // Re-enter through the Steam launcher profile with the saved choices intact.
+ unsetenv("AC_DEVICE_PROFILE");setenv("SteamDeck","1",1);profile=-1;
+ assert(cfg_load("settings.ini") && !strcmp(cfg_device_profile(),"deck"));
+ assert(!strcmp(resolve_menu_lang(),"en") && !strcmp(cfg_get("AC_LOCALE"),"de-DE"));
+ setenv("AC_MENU_LANG","zh-Hans",1);setenv("AC_LOCALE","zh-CN",1);
+ assert(!strcmp(resolve_menu_lang(),"zh-Hans") && !strcmp(cfg_get("AC_LOCALE"),"zh-CN"));
+ unsetenv("AC_MENU_LANG");unsetenv("AC_LOCALE");
+ assert(!strcmp(resolve_menu_lang(),"en") && !strcmp(cfg_get("AC_LOCALE"),"de-DE"));
  FILE *automatic=fopen("automatic.ini","wb");assert(automatic);
  assert(fputs("[language]\nlocale = de-DE\nmenu_lang =\n",automatic)>=0 && !fclose(automatic));
  assert(cfg_load("automatic.ini") && !strcmp(cfg_get("AC_LOCALE"),"de-DE"));

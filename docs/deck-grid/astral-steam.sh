@@ -6,5 +6,7 @@
 set -euo pipefail
 ulimit -c 0
 export SteamDeck=1
+# The Deck profile defaults to Simplified Chinese and checks the game font.
+# Exporting language defaults here would override the player's saved settings.
 export SDL_VIDEO_DRIVER=x11 SDL_VIDEODRIVER=x11
 exec "$HOME/native-recomp/astral-native/current/run.sh"
