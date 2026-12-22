@@ -268,15 +268,15 @@ int cfg_load(const char *path) {
 // The Steam Deck (LCD Jupiter, OLED Galileo; 1280x800, 16:10, 4 Zen 2 cores, RDNA 2 with 8 CUs sharing 16 GB): the game
 // at the screen's 1280x800 with its own 5/6 scene (the aspect patch gives the camera its 16:10, resolution.c, and the
 // romfs-patches-1280x800 overlay the HUD's);
-// fullscreen and vsync, as gamescope composes Game Mode; 30 fps, the game's shipping rate (AC_FPS=60 opts into the
-// community patch); VRAM pack: ASTC recompressed to BC1 / BC3 by the alpha scan (a quarter to an eighth of RGBA8),
+// fullscreen and vsync, as gamescope composes Game Mode; 60 fps cap by default (AC_FPS=30 returns to the game's
+// shipping rate and switches the community 60 fps patch off); VRAM pack: ASTC recompressed to BC1 / BC3 by the alpha scan (a quarter to an eighth of RGBA8),
 // 512 MiB texture cache, pressure drops at 70%,
 // no automatic anisotropic boost; shadows: fixed 512 sun map (stable, no heap growth past 960), scale 1, range 100,
 // no contact shadows or PCSS; handheld operation mode, as the Deck is a handheld: the game gets the handheld
 // controller and takes its handheld render-target sizes and performance mode (ov_system.c ov_handheld).
 static const struct { const char *key, *value; } DECK[] = {
     {"FULLSCREEN", "1"}, {"WINDOW_SIZE", "1280x800"}, {"OUTPUT_RES", "1280x800"}, {"RENDER_SCALE", "game"},
-    {"VK_PRESENT", "fifo"}, {"FPS", "30"}, {"OPERATION_MODE", "handheld"},
+    {"VK_PRESENT", "fifo"}, {"FPS", "60"}, {"OPERATION_MODE", "handheld"},
     {"ASTC_BC", "bc1"}, {"TEX_CACHE_MB", "512"}, {"TEX_VRAM_PRESSURE", "70"}, {"ANISO", "game"},
     {"SHADOW_RES", "512"}, {"SHADOW_SCALE", "1"}, {"SHADOW_RANGE", "100"}, {"CONTACT_SHADOWS", "0"}, {"PCSS", "0"},
     {"LIB_PREBUILD_KEEP", "0"},
