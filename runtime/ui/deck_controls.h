@@ -78,15 +78,15 @@ inline void draw_deck_controls(float scale) {
     button(475, 75, "X", outline);
     button(507, 75, "B", cancel);
     button(491, 91, "A", confirm);
-    // The Deck's menu (three lines, top right) and view (two squares, top left) buttons, between the sticks and the
-    // face buttons where the hardware puts them.
+    // The Deck's view (two overlapping squares, top left) and menu (three lines, top right) buttons, between the
+    // sticks and the face buttons where the hardware puts them. Matches the physical Deck: view left, menu right.
     rect(113, 62, 16, 16, 4, surface);
     border(113, 62, 16, 16, 4, outline);
-    for (int i = 0; i < 3; i++) rect(116.5f, 66 + 4 * i, 9, 1.5f, 0, text);
+    draw->AddRect(point(116, 65), point(123, 72), outline, 1 * unit, 0, 1 * unit);
+    draw->AddRect(point(119, 68), point(126, 75), outline, 1 * unit, 0, 1 * unit);
     rect(411, 62, 16, 16, 4, surface);
     border(411, 62, 16, 16, 4, outline);
-    rect(414, 65, 7, 7, 1, outline);
-    rect(419, 70, 7, 7, 1, outline);
+    for (int i = 0; i < 3; i++) rect(414.5f, 66 + 4 * i, 9, 1.5f, 0, text);
 
     ImGui::Dummy(ImVec2(width, 222 * unit));
     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(confirm), "A  %s", menu_text(UI_SWKBD_OK));
