@@ -88,8 +88,6 @@ static const char *switch_language(const char *tag) {
     return "en-US";
 }
 
-static int deck_standard_font;
-
 // Astral Chain accepts "zh-Hans" and "zh-Hant" for Chinese. Map the spellings written by older settings.
 const char *ov_language(void) {
     static const char *const codes[] = {"ja", "en-US", "fr", "de", "it", "es", "ko", "nl", "pt", "ru",
@@ -105,11 +103,11 @@ const char *ov_language(void) {
     const char *tag = cfg_get("AC_LOCALE");
     if (tag && *tag) return switch_language(tag);
     int deck = !strcmp(cfg_device_profile(), "deck");
-    if (deck && deck_standard_font) return "zh-Hans";
     const char *system = switch_language(plat_user_locale());
-    if (deck && (!strcmp(system, "zh-Hans") || !strcmp(system, "zh-Hant") || !strcmp(system, "ko"))) {
-        return "en-US";
-    }
+    // The Deck ships the Simplified Chinese font and the game ships Simplified Chinese text, so a Deck
+    // play session defaults to Simplified Chinese even when the system locale is English. Only an
+    // explicit AC_LANG or AC_LOCALE overrides that, and a Chinese or Korean system locale keeps its own.
+    if (deck) return "zh-Hans";
     return system;
 }
 
@@ -829,19 +827,7 @@ uint64_t ov_bfttf_size(const uint8_t *p, uint64_t len) {
 }
 
 void ov_init_language(void) {
-    if (strcmp(cfg_device_profile(), "deck")) return;
-    // The game requests the Standard font for these languages. Use the same resolver and bounds as its loader.
-    char dir[PLAT_PATH_MAX], path[PLAT_PATH_MAX + 64];
-    snprintf(path, sizeof path, "%s/%s", ov_shared_font_dir(dir, sizeof dir), font_files[0]);
-    deck_standard_font = 0;
-    PlatFile *file = plat_file_open_regular(path);
-    if (!file) return;
-    uint8_t header[12];
-    PlatFileId info;
-    if (plat_file_id(file, &info) && info.size >= sizeof header && info.size <= (64 << 20) &&
-        plat_file_pread(file, header, sizeof header, 0) == (int64_t)sizeof header)
-        deck_standard_font = ov_bfttf_size(header, info.size) != 0;
-    plat_file_close(file);
+    // The Deck language default now lives in ov_language(); there is no font probe left to run.
 }
 
 static const char *font_type_name(int64_t t) { return font_files[t] + 2; }

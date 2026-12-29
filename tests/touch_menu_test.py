@@ -257,17 +257,10 @@ int main(){
 }
 ''', c=True)
 
-    def test_deck_automatic_game_language_requires_the_standard_font(self):
+    def test_deck_game_language_defaults_to_simplified_chinese(self):
         text = (ROOT/'runtime/ov_system.c').read_text()
         language = text[text.index('static const char *switch_language('):
                         text.index('// LanguageCode GetDesiredLanguage')]
-        font_types = text[text.index('#define SHARED_FONT_TYPES '):
-                          text.index('static struct { PlatMutex lock; const uint8_t *file[SHARED_FONT_TYPES]')]
-        font_probe = text[text.index('static uint32_t be32('):text.index('static const char *font_type_name(')]
-        linux = (ROOT/'runtime/platform/linux.c').read_text()
-        open_regular = linux[linux.index('PlatFile *plat_file_open_regular('):
-                             linux.index('PlatFile *plat_file_open_unbuffered(')]
-        file_io = linux[linux.index('static int fd_of('):linux.index('const void *plat_file_map(')]
         self.run_source(r'''
 #include <assert.h>
 #include <ctype.h>
@@ -279,52 +272,31 @@ int main(){
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
-#define PLAT_PATH_MAX 256
-typedef struct PlatFile PlatFile;
-typedef struct { uint64_t volume, file_id, size, write_time, create_time; } PlatFileId;
 static const char *profile = "deck", *system_locale = "zh-TW";
 static const char *cfg_get(const char *name) { return getenv(name); }
 static const char *cfg_device_profile(void) { return profile; }
 static const char *plat_user_locale(void) { return system_locale; }
-static const char *ov_shared_font_dir(char *buf, size_t n) { snprintf(buf, n, "."); return buf; }
 #define rt_fatal(...) abort()
-''' + open_regular + file_io + language + font_types + font_probe + r'''
-static void write_font(int valid) {
-    const uint8_t header[] = {0x7f, 0x9a, 0x02, 0x18, 0, 0, 0, 4, 0, valid ? 1 : 2, 0, 0};
-    FILE *file = fopen(font_files[0], "wb");
-    assert(file && fwrite(header, 1, sizeof header, file) == sizeof header);
-    assert(!fclose(file));
-}
+''' + language + r'''
 int main(void) {
     unsetenv("AC_LANG");
     unsetenv("AC_LOCALE");
-    ov_init_language();
-    assert(!strcmp(ov_language(), "en-US"));
-    assert(!mkdir(font_files[0], 0700));
-    ov_init_language();
-    assert(!strcmp(ov_language(), "en-US"));
-    assert(!rmdir(font_files[0]));
+    // A Deck session defaults to Simplified Chinese whatever the system locale is, and an explicit
+    // AC_LANG or AC_LOCALE still overrides that.
+    assert(!strcmp(ov_language(), "zh-Hans"));
     system_locale = "fr-CA";
-    assert(!strcmp(ov_language(), "fr-CA"));
-
-    write_font(0);
-    ov_init_language();
-    assert(!strcmp(ov_language(), "fr-CA"));
+    assert(!strcmp(ov_language(), "zh-Hans"));
     setenv("AC_LANG", "zh-TW", 1);
     assert(!strcmp(ov_language(), "zh-Hant"));
     unsetenv("AC_LANG");
-
-    write_font(1);
-    ov_init_language();
-    assert(!strcmp(ov_language(), "zh-Hans"));
     setenv("AC_LOCALE", "de-DE", 1);
     assert(!strcmp(ov_language(), "de"));
     unsetenv("AC_LOCALE");
 
     profile = "desktop";
-    ov_init_language();
     assert(!strcmp(ov_language(), "fr-CA"));
-    assert(!remove(font_files[0]));
+    system_locale = "zh-TW";
+    assert(!strcmp(ov_language(), "zh-Hant"));
     return 0;
 }
 ''', c=True)
